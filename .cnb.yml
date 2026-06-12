@@ -1,7 +1,8 @@
 $:
   vscode:
     - runner:
-        tags: cnb:arch:amd64:gpu:L40
+        cpus: 16
+        # tags: cnb:arch:amd64:gpu:L40
       docker:
         image: docker.cnb.cool/hackathon/vibegame-dev-env:latest
       env:
