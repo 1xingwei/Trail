@@ -1,0 +1,11 @@
+$:
+  vscode:
+    - runner:
+        tags: cnb:arch:amd64:gpu:L40
+      docker:
+        image: docker.cnb.cool/hackathon/vibegame-dev-env:latest
+      env:
+        VIRTUAL_ENV_DISABLE_PROMPT: "1"
+      services:
+        - vscode
+        - docker
