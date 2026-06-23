@@ -1,0 +1,1 @@
+{"timestamp":"2026-06-20T15:23:54.937+00:00","status":415,"error":"Unsupported Media Type","path":"/api/conversations/35d5906bfe1844f2/messages"}

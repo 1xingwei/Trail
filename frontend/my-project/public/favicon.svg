@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="48" y2="48">
+      <stop offset="0%" stop-color="#4A90D9"/>
+      <stop offset="50%" stop-color="#5BA0E8"/>
+      <stop offset="100%" stop-color="#64B5F6"/>
+    </linearGradient>
+  </defs>
+  <rect width="48" height="48" rx="14" fill="url(#bg)"/>
+  <!-- 地球 -->
+  <circle cx="24" cy="22" r="12" fill="white" opacity="0.95"/>
+  <ellipse cx="24" cy="22" rx="6" ry="12" fill="#64B5F6" opacity="0.2"/>
+  <line x1="12" y1="22" x2="36" y2="22" stroke="#4A90D9" stroke-width="1.5" opacity="0.3"/>
+  <path d="M14 15 Q24 10 34 15" stroke="#4A90D9" stroke-width="2" fill="none" opacity="0.4"/>
+  <!-- 飞机 -->
+  <path d="M8 42 L28 36 L38 42 L28 30Z" fill="white" opacity="0.9"/>
+  <circle cx="28" cy="36" r="2" fill="#FFD93D"/>
+</svg>
