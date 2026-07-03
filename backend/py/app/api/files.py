@@ -1,4 +1,4 @@
-"""文件上传接口"""
+"""文件上传接口 — 需登录"""
 import os
 import uuid
 import logging
@@ -6,6 +6,8 @@ from fastapi import APIRouter, UploadFile, File, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..db import crud
+from ..db.models import UserModel
+from ..auth.deps import require_user
 from ..core.config import UPLOAD_DIR
 from ..core.llm import get_embeddings
 from ..rag.loader import load_document, SUPPORTED_EXTS
@@ -42,6 +44,7 @@ async def _index_to_rag(file_path: str, filename: str, db: AsyncSession):
 async def upload_files(
     file_type: str,
     files: list[UploadFile] = File(...),
+    user: UserModel = Depends(require_user),
     db: AsyncSession = Depends(get_db),
 ):
     """上传文件（images 或 documents），documents 类型自动入库 RAG"""

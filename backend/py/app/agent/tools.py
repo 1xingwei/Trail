@@ -40,7 +40,7 @@ def datetime_now(_: str = "") -> str:
 
 
 @tool
-def web_search(query: str) -> str:
+async def web_search(query: str) -> str:
     """
     搜索互联网获取实时信息。
     输入: 搜索关键词。
@@ -49,6 +49,7 @@ def web_search(query: str) -> str:
     try:
         import urllib.request
         import urllib.parse
+        import asyncio
 
         encoded = urllib.parse.quote(query)
         # 尝试 DuckDuckGo，失败则用百度
@@ -57,66 +58,70 @@ def web_search(query: str) -> str:
                 if engine == "ddg":
                     url = f"https://lite.duckduckgo.com/lite/?q={encoded}"
                     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
-                    with urllib.request.urlopen(req, timeout=8) as resp:
-                        from html.parser import HTMLParser
+                    # 使用 run_in_executor 避免阻塞事件循环
+                    loop = asyncio.get_running_loop()
+                    resp = await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=8))
+                    html = resp.read().decode("utf-8", errors="ignore")
+                    from html.parser import HTMLParser
 
-                        class ResultParser(HTMLParser):
-                            def __init__(self):
-                                super().__init__()
-                                self.results = []
-                                self.current = {}
+                    class ResultParser(HTMLParser):
+                        def __init__(self):
+                            super().__init__()
+                            self.results = []
+                            self.current = {}
+                            self.in_link = False
+                            self.in_desc = False
+                            self.link_text = ""
+
+                        def handle_starttag(self, tag, attrs):
+                            attrs_dict = dict(attrs)
+                            if tag == "a" and "result-link" in attrs_dict.get("class", ""):
+                                self.in_link = True
+                                self.current = {"url": attrs_dict.get("href", "")}
+                            elif tag == "td" and "result-snippet" in attrs_dict.get("class", ""):
+                                self.in_desc = True
+
+                        def handle_data(self, data):
+                            if self.in_link:
+                                self.link_text += data
+                            elif self.in_desc:
+                                self.current["snippet"] = data.strip()
+
+                        def handle_endtag(self, tag):
+                            if tag == "a" and self.in_link:
                                 self.in_link = False
-                                self.in_desc = False
+                                self.current["title"] = self.link_text.strip()
                                 self.link_text = ""
+                            elif tag == "td" and self.in_desc:
+                                self.in_desc = False
+                                if self.current.get("title") and self.current.get("snippet"):
+                                    self.results.append(dict(self.current))
+                                self.current = {}
 
-                            def handle_starttag(self, tag, attrs):
-                                attrs_dict = dict(attrs)
-                                if tag == "a" and "result-link" in attrs_dict.get("class", ""):
-                                    self.in_link = True
-                                    self.current = {"url": attrs_dict.get("href", "")}
-                                elif tag == "td" and "result-snippet" in attrs_dict.get("class", ""):
-                                    self.in_desc = True
-
-                            def handle_data(self, data):
-                                if self.in_link:
-                                    self.link_text += data
-                                elif self.in_desc:
-                                    self.current["snippet"] = data.strip()
-
-                            def handle_endtag(self, tag):
-                                if tag == "a" and self.in_link:
-                                    self.in_link = False
-                                    self.current["title"] = self.link_text.strip()
-                                    self.link_text = ""
-                                elif tag == "td" and self.in_desc:
-                                    self.in_desc = False
-                                    if self.current.get("title") and self.current.get("snippet"):
-                                        self.results.append(dict(self.current))
-                                    self.current = {}
-
-                        parser = ResultParser()
-                        parser.feed(resp.read().decode("utf-8", errors="ignore"))
-                        if parser.results:
-                            lines = []
-                            for i, r in enumerate(parser.results[:5], 1):
-                                lines.append(f"{i}. {r.get('title', '')}")
-                                lines.append(f"   {r.get('snippet', '')}")
-                                lines.append(f"   {r.get('url', '')}")
-                            return "\n".join(lines)
+                    parser = ResultParser()
+                    parser.feed(html)
+                    if parser.results:
+                        lines = []
+                        for i, r in enumerate(parser.results[:5], 1):
+                            lines.append(f"{i}. {r.get('title', '')}")
+                            lines.append(f"   {r.get('snippet', '')}")
+                            lines.append(f"   {r.get('url', '')}")
+                        return "\n".join(lines)
                 else:
                     # 百度搜索作为备选
                     url = f"https://www.baidu.com/s?wd={encoded}"
                     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
-                    with urllib.request.urlopen(req, timeout=8) as resp:
-                        html = resp.read().decode("utf-8", errors="ignore")
-                        # 简单提取摘要
-                        import re
-                        snippets = re.findall(r'<span class="content-right_[^"]*">([^<]+)</span>', html)
-                        if snippets:
-                            lines = [f"关于 '{query}' 的搜索结果:"]
-                            for i, s in enumerate(snippets[:5], 1):
-                                lines.append(f"{i}. {s.strip()}")
-                            return "\n".join(lines)
+                    loop = asyncio.get_running_loop()
+                    resp = await loop.run_in_executor(None, lambda: urllib.request.urlopen(req, timeout=8))
+                    html = resp.read().decode("utf-8", errors="ignore")
+                    # 简单提取摘要
+                    import re
+                    snippets = re.findall(r'<span class="content-right_[^"]*">([^<]+)</span>', html)
+                    if snippets:
+                        lines = [f"关于 '{query}' 的搜索结果:"]
+                        for i, s in enumerate(snippets[:5], 1):
+                            lines.append(f"{i}. {s.strip()}")
+                        return "\n".join(lines)
             except Exception:
                 continue
 

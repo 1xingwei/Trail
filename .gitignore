@@ -11,6 +11,10 @@ __pycache__/
 venv/
 env/
 
+# Environment variables (DO NOT commit)
+.env
+!.env.example
+
 # IDE
 .vscode/
 
@@ -28,3 +32,6 @@ logs/
 
 # Uploaded files (keep data folder structure but ignore content)
 backend/py/data/uploads/
+
+# Auth credentials
+_tlogin.json

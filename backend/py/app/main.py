@@ -1,10 +1,12 @@
 """FastAPI 主入口"""
 import os
 import logging
+import traceback
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from .core.config import UPLOAD_DIR, SERVER_PORT
 from .api.health import router as health_router
@@ -43,10 +45,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# ========== 全局异常处理器 ==========
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """捕获所有未处理的异常，返回 JSON 而不是空 body"""
+    logger.error(f"未处理异常 [{request.method} {request.url.path}]: {exc}\n{traceback.format_exc()}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "服务器内部错误，请稍后重试"},
+    )
+
+@app.exception_handler(404)
+async def not_found_handler(request: Request, exc):
+    """404 也返回 JSON"""
+    return JSONResponse(
+        status_code=404,
+        content={"detail": "接口不存在"},
+    )
+
 # CORS 配置
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:5174").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

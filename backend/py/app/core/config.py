@@ -1,11 +1,23 @@
 """核心配置"""
 import os
 
-# DeepSeek API 配置
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "sk-050afe06dd58421dab1d3c0312a24caa")
+# 从 .env 文件加载（如果存在）
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(__file__), "..", "..", ".env"))
+except ImportError:
+    pass
+
+# DeepSeek API 配置 — 必须在环境变量中设置
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.deepseek.com/v1")
 MODEL = os.getenv("MODEL", "deepseek-chat")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+
+if not OPENAI_API_KEY:
+    raise RuntimeError(
+        "未设置 OPENAI_API_KEY 环境变量。请创建 backend/py/.env 文件并设置: OPENAI_API_KEY=sk-xxx"
+    )
 
 # 数据库
 DATABASE_URL = os.getenv(
@@ -25,7 +37,13 @@ MAX_FILE_SIZE = 32 * 1024 * 1024  # 32MB
 # 服务端口
 SERVER_PORT = int(os.getenv("SERVER_PORT", "9090"))
 
-# JWT 认证
-JWT_SECRET = os.getenv("JWT_SECRET", "trippal-jwt-secret-key-change-in-production")
+# JWT 认证 — 生产环境必须设置环境变量
+JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+
+if not JWT_SECRET:
+    import secrets
+    JWT_SECRET = secrets.token_hex(32)
+    print(f"[WARNING] 未设置 JWT_SECRET 环境变量，已生成随机密钥: {JWT_SECRET[:8]}...")
+    print("[WARNING] 服务重启后所有用户需重新登录，生产环境请设置 JWT_SECRET 环境变量")

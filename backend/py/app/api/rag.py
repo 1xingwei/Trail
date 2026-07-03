@@ -1,14 +1,16 @@
-"""RAG 文档管理接口"""
+"""RAG 文档管理接口 — 需登录"""
 import os
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..db import crud
+from ..db.models import UserModel
+from ..auth.deps import require_user
 from ..core.config import UPLOAD_DIR
 from ..core.llm import get_embeddings
 from ..rag.loader import load_document
 from ..rag.splitter import split_documents
-from ..rag.vector_store import get_vector_store, reset_vector_store
+from ..rag.vector_store import get_vector_store
 from ..models.schemas import RAGDocumentListResponse
 
 router = APIRouter()
@@ -17,6 +19,7 @@ router = APIRouter()
 @router.post("/api/rag/documents")
 async def upload_rag_document(
     file: UploadFile = File(...),
+    user: UserModel = Depends(require_user),
     db: AsyncSession = Depends(get_db),
 ):
     """上传文档到 RAG 知识库"""
@@ -68,7 +71,10 @@ async def upload_rag_document(
 
 
 @router.get("/api/rag/documents", response_model=RAGDocumentListResponse)
-async def list_rag_documents(db: AsyncSession = Depends(get_db)):
+async def list_rag_documents(
+    user: UserModel = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+):
     docs = await crud.list_rag_documents(db)
     return RAGDocumentListResponse(
         documents=[
@@ -84,10 +90,31 @@ async def list_rag_documents(db: AsyncSession = Depends(get_db)):
 
 
 @router.delete("/api/rag/documents/{doc_id}")
-async def delete_rag_document(doc_id: str, db: AsyncSession = Depends(get_db)):
-    ok = await crud.delete_rag_document(db, doc_id)
-    if not ok:
+async def delete_rag_document(
+    doc_id: str,
+    user: UserModel = Depends(require_user),
+    db: AsyncSession = Depends(get_db),
+):
+    # 先获取文档信息用于向量删除
+    from sqlalchemy import select
+    from ..db.models import RAGDocumentModel
+    result = await db.execute(select(RAGDocumentModel).where(RAGDocumentModel.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc:
         raise HTTPException(status_code=404, detail="文档不存在")
-    # 重建向量存储
-    reset_vector_store()
+
+    filename = doc.filename
+
+    # 从向量存储中删除该文档的所有块
+    try:
+        vs = get_vector_store(get_embeddings())
+        # 通过 metadata 过滤删除对应文档的向量
+        vs._collection.delete(where={"source": filename})
+    except Exception as e:
+        # 向量删除失败不影响数据库删除
+        import logging
+        logging.getLogger(__name__).warning(f"删除向量失败: {e}")
+
+    # 从数据库删除
+    await crud.delete_rag_document(db, doc_id)
     return {"status": "deleted"}
